@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}{{ tr.gallery.title }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>{{ tr.gallery.title }}</h1>
+  <p class="page-sub" id="galleryCount">{{ tr.gallery.loading }}</p>
+</div>
+
+<div class="gallery-controls">
+  <div class="search-wrap">
+    <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input type="text" id="searchInput"
+           placeholder="{{ tr.gallery.search_placeholder }}"
+           class="search-input">
+  </div>
+  <div class="filter-row">
+    <select id="collectionFilter" class="input-field input-sm">
+      <option value="">{{ tr.gallery.collection_all }}</option>
+    </select>
+    <div class="date-range-wrap">
+      <label class="filter-label" for="dateFrom">{{ tr.gallery.date_from }}</label>
+      <input type="date" id="dateFrom" class="input-field input-sm"
+             aria-label="{{ tr.gallery.date_from_aria }}">
+      <span class="filter-sep" aria-hidden="true">→</span>
+      <label class="filter-label" for="dateTo">{{ tr.gallery.date_to }}</label>
+      <input type="date" id="dateTo" class="input-field input-sm"
+             aria-label="{{ tr.gallery.date_to_aria }}">
+    </div>
+    <select id="sortBy" class="input-field input-sm">
+      <option value="-uploaded_at">{{ tr.gallery.sort_newest }}</option>
+      <option value="uploaded_at">{{ tr.gallery.sort_oldest }}</option>
+      <option value="original_name">{{ tr.gallery.sort_name }}</option>
+    </select>
+    <button class="btn btn-sm btn-ghost" onclick="resetFilters()">
+      {{ tr.gallery.reset }}
+    </button>
+  </div>
+</div>
+
+<div id="galleryGrid" class="gallery-grid">
+  <div class="loading-state">
+    <div class="spinner"></div>
+    <p>{{ tr.gallery.loading }}</p>
+  </div>
+</div>
+
+<div id="pagination" class="pagination hidden"></div>
+
+<!-- Image detail modal -->
+<div id="imageModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-overlay" onclick="closeModal()"></div>
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal()"
+            aria-label="{{ tr.gallery.close }}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+    <!-- Image panel with ambient blur + prev/next nav -->
+    <div class="modal-img-wrap">
+      <button class="modal-nav modal-prev" onclick="navigateModal(-1)"
+              aria-label="{{ tr.gallery.prev }}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </button>
+      <img id="modalImg" src="" alt="" class="modal-img">
+      <button class="modal-nav modal-next" onclick="navigateModal(1)"
+              aria-label="{{ tr.gallery.next }}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-info">
+
+      <!-- 1. CDN URLs — PRIMARY ACTION (top) -->
+      <div class="url-section">
+        <label class="url-label">{{ tr.gallery.cdn_links }}</label>
+        <div id="modalUrls" class="modal-url-list"></div>
+      </div>
+
+      <div class="modal-divider"></div>
+
+      <!-- 2. Name + rename -->
+      <div>
+        <div class="modal-name-row">
+          <h3 id="modalName" class="modal-name"></h3>
+          <button class="btn btn-sm btn-ghost" id="renameBtn" onclick="editName()"
+                  title="{{ tr.gallery.rename }}">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+            </svg>
+          </button>
+        </div>
+        <div id="renameForm" class="inline-edit-form hidden">
+          <input type="text" id="renameInput" class="input-field input-sm" autocomplete="off">
+          <div class="inline-edit-actions">
+            <button class="btn btn-sm btn-primary" onclick="saveName()">OK</button>
+            <button class="btn btn-sm btn-ghost" onclick="cancelName()">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Collection -->
+      <div>
+        <div class="modal-field-row">
+          <span class="modal-section-label">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            Collection
+          </span>
+          <span id="modalCollection" class="modal-collection-val"></span>
+          <button class="btn btn-sm btn-ghost" id="editCollectionBtn" onclick="editCollection()"
+                  title="{{ tr.gallery.edit }}">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+            </svg>
+          </button>
+        </div>
+        <div id="collectionEditForm" class="inline-edit-form hidden">
+          <input type="text" id="collectionEditInput" class="input-field input-sm"
+                 placeholder="{{ tr.gallery.collection_placeholder }}"
+                 autocomplete="off" list="modalCollectionSuggestions">
+          <datalist id="modalCollectionSuggestions"></datalist>
+          <div class="inline-edit-actions">
+            <button class="btn btn-sm btn-primary" onclick="saveCollection()">OK</button>
+            <button class="btn btn-sm btn-ghost" onclick="cancelCollection()">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Tags -->
+      <div>
+        <div class="modal-tags-header">
+          <span class="modal-section-label">Tags</span>
+          <button class="btn btn-sm btn-ghost" id="editTagsBtn" onclick="editTags()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+            </svg>
+            {{ tr.gallery.edit_tags }}
+          </button>
+        </div>
+        <div id="modalTags" class="modal-tags"></div>
+        <div id="tagsEditForm" class="tags-edit-form hidden">
+          <input type="text" id="tagsEditInput" class="input-field input-sm"
+                 placeholder="tag1, tag2, tag3" autocomplete="off">
+          <div id="tagsSuggestions" class="tags-suggestions hidden"></div>
+          <div class="tags-edit-actions">
+            <button class="btn btn-sm btn-primary" onclick="saveTags()">
+              {{ tr.gallery.save }}
+            </button>
+            <button class="btn btn-sm btn-ghost" onclick="cancelTagEdit()">
+              {{ tr.gallery.cancel }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Meta (date, size, dimensions, uploader) -->
+      <div class="modal-meta">
+        <span id="modalDate"></span>
+        <span id="modalSize"></span>
+        <span id="modalDims"></span>
+        <span id="modalUploader"></span>
+      </div>
+
+      <!-- 6. Actions: Download + Delete -->
+      <div class="modal-actions-row">
+        <a id="downloadBtn" href="" download class="btn btn-sm btn-secondary">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          {{ tr.gallery.download }}
+        </a>
+        <div id="modalDeleteWrap" class="hidden">
+          <button class="btn btn-sm btn-danger" onclick="confirmDelete()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14H6L5 6"/>
+              <path d="M10 11v6"/><path d="M14 11v6"/>
+              <path d="M9 6V4h6v2"/>
+            </svg>
+            {{ tr.gallery.delete }}
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const IS_ADMIN = {{ 'true' if user.is_global_admin else 'false' }};
+  const COLLECTION_ADMIN_FOR = {{ user.collection_admin_for | tojson }};
+</script>
+<script src="/static/js/gallery.js"></script>
+{% endblock %}

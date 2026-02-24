@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: image-uploader-config
+  labels:
+    app: image-uploader
+data:
+  CDN_BASE_URL: "https://cdn.example.com"
+  R2_ENDPOINT_URL: "https://<account_id>.r2.cloudflarestorage.com"
+  R2_BUCKET_NAME: "marketing-assets"
+  METADATA_KEY: "metadata.json"
+  MAX_FILE_SIZE_MB: "10"
+  THUMBNAIL_MAX_SIZE: "300"
+  ALLOWED_ORIGINS: "https://images.example.com"
+  ADMIN_USERNAME: "admin"

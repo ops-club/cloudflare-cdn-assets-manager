@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+  {% if has_logo %}
+  <link rel="icon" type="image/png" href="/static/favicon.png">{% endif %}
+  <script>
+    const storedTheme = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    document.documentElement.dataset.theme = storedTheme;
+  </script>
+</head>
+
+<body>
+  <nav class="navbar">
+    <a href="/" class="navbar-brand">
+      {% if has_logo %}
+      <img src="/static/img/logo.png" alt="{{ app_name }}" height="40" style="display:block;">
+      {% else %}
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <circle cx="8.5" cy="8.5" r="1.5" />
+        <polyline points="21 15 16 10 5 21" />
+      </svg>
+      {% endif %}
+      <span style="color: var(--cf-orange);">{{ app_name }}</span>
+    </a>
+    {% if user %}
+    <div class="navbar-links">
+      <a href="/upload" class="nav-link {% if request.url.path == '/upload' %}active{% endif %}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="16 16 12 12 8 16" />
+          <line x1="12" y1="12" x2="12" y2="21" />
+          <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
+        </svg>
+        {{ tr.nav.upload }}
+      </a>
+      <a href="/" class="nav-link {% if request.url.path == '/' %}active{% endif %}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7" />
+          <rect x="14" y="3" width="7" height="7" />
+          <rect x="14" y="14" width="7" height="7" />
+          <rect x="3" y="14" width="7" height="7" />
+        </svg>
+        {{ tr.nav.gallery }}
+      </a>
+      {% if user.is_global_admin %}
+      <a href="/dashboard" class="nav-link {% if request.url.path == '/dashboard' %}active{% endif %}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+        </svg>
+        {{ tr.nav.dashboard }}
+      </a>
+      {% endif %}
+      {% if user.is_super_admin %}
+      <a href="/admin" class="nav-link {% if request.url.path == '/admin' %}active{% endif %}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        {{ tr.nav.admin }}
+      </a>
+      {% endif %}
+      <div class="navbar-user dropdown" id="userMenuDropdown">
+        <button class="user-badge" onclick="toggleUserMenu(event)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            style="margin-right: 4px;">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          {{ user.username }}
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            style="margin-left: 4px;">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div class="dropdown-menu hidden" id="userMenu">
+          <div class="dropdown-header">
+            <div style="font-weight: 600; color: var(--text);">{{ user.username }}</div>
+            <div
+              style="font-size: 0.75rem; color: var(--text-muted); padding-bottom: 0.25rem; text-transform: capitalize;">
+              {{ user.role }}</div>
+          </div>
+          <div class="dropdown-divider"></div>
+
+          <button class="dropdown-item" onclick="toggleTheme()">
+            <svg class="theme-icon light-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <svg class="theme-icon dark-icon hidden" width="14" height="14" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <span class="theme-label">Theme</span>
+          </button>
+
+          <button class="dropdown-item" onclick="switchLang('{{ tr.nav.lang_other_code }}')"
+            title="{{ tr.nav.lang_switch_label }}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+              </path>
+            </svg>
+            {{ 'Language' if lang == 'en' else 'Langue' }}: {{ tr.nav.lang_other_abbr }}
+          </button>
+
+          <div class="dropdown-divider"></div>
+
+          <button class="dropdown-item text-danger" onclick="logout()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            {{ tr.nav.sign_out }}
+          </button>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </nav>
+
+  <main class="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Toast notification stack -->
+  <div id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- i18n dictionary — must load before page-specific scripts -->
+  <script src="/static/js/translations.js"></script>
+
+  <script>
+    function toggleUserMenu(e) {
+      e.stopPropagation();
+      document.getElementById('userMenu').classList.toggle('hidden');
+    }
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('userMenu');
+      if (menu && !menu.classList.contains('hidden') && !e.target.closest('.dropdown')) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    function updateThemeIcons() {
+      const isDark = document.documentElement.dataset.theme === 'dark';
+      document.querySelector('.theme-icon.light-icon')?.classList.toggle('hidden', isDark);
+      document.querySelector('.theme-icon.dark-icon')?.classList.toggle('hidden', !isDark);
+      const themeLabel = document.querySelector('.theme-label');
+      if (themeLabel) {
+        themeLabel.textContent = isDark ? (window.LANG === 'fr' ? 'Mode Clair' : 'Light Mode') : (window.LANG === 'fr' ? 'Mode Sombre' : 'Dark Mode');
+      }
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.dataset.theme || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('theme', next);
+      updateThemeIcons();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateThemeIcons();
+    });
+
+    // ── CSRF helpers ──────────────────────────────────────────────────────────
+    function getCsrfToken() {
+      var match = document.cookie.split('; ').find(function(c) { return c.startsWith('csrf_token='); });
+      return match ? decodeURIComponent(match.split('=')[1]) : '';
+    }
+
+    // Drop-in replacement for fetch() that automatically adds X-CSRF-Token
+    function csrfFetch(url, options) {
+      options = options || {};
+      var headers = Object.assign({}, options.headers || {}, { 'X-CSRF-Token': getCsrfToken() });
+      return fetch(url, Object.assign({}, options, { headers: headers }));
+    }
+
+    async function logout() {
+      await csrfFetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
+    }
+
+    async function switchLang(lang) {
+      await fetch('/set-lang', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang: lang })
+      });
+      window.location.reload();
+    }
+
+    // MED-009: use DOM methods instead of innerHTML to prevent XSS via error messages
+    function showToast(message, type, duration) {
+      type = type || 'success';
+      duration = duration || 3000;
+      var stack = document.getElementById('toastStack');
+      var toast = document.createElement('div');
+      toast.className = 'toast toast-' + type;
+      var icon = document.createElement('span');
+      icon.style.cssText = 'font-weight:700;flex-shrink:0';
+      icon.textContent = type === 'success' ? '✓' : type === 'error' ? '✕' : 'i';
+      var msg = document.createElement('span');
+      msg.textContent = message;
+      toast.appendChild(icon);
+      toast.appendChild(msg);
+      stack.appendChild(toast);
+      setTimeout(function () { toast.remove(); }, duration + 300);
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+
+</html>

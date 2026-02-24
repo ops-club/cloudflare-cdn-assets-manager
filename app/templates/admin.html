@@ -1,0 +1,437 @@
+{% extends "base.html" %}
+
+{% block title %}{{ tr.admin.title }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ tr.admin.title }}</h1>
+    <p class="page-subtitle">{{ tr.admin.subtitle }}</p>
+  </div>
+  <button id="scanBtn" class="btn btn-primary btn-lg" onclick="runScan()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+    </svg>
+    {{ tr.admin.btn_scan }}
+  </button>
+</div>
+
+<!-- Stats strip (hidden until scan) -->
+<div id="statsStrip" class="admin-stats hidden">
+  <div class="stat-card">
+    <span class="stat-value" id="statR2">—</span>
+    <span class="stat-label">{{ tr.admin.stats_r2 }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value" id="statCatalog">—</span>
+    <span class="stat-label">{{ tr.admin.stats_catalog }}</span>
+  </div>
+  <div class="stat-card stat-warn" id="statMissingCard">
+    <span class="stat-value" id="statMissing">—</span>
+    <span class="stat-label">{{ tr.admin.stats_missing }}</span>
+  </div>
+  <div class="stat-card stat-info" id="statReconCard">
+    <span class="stat-value" id="statRecon">—</span>
+    <span class="stat-label">{{ tr.admin.stats_reconstructible }}</span>
+  </div>
+  <div class="stat-card stat-danger" id="statOrphanCard">
+    <span class="stat-value" id="statOrphan">—</span>
+    <span class="stat-label">{{ tr.admin.stats_orphaned }}</span>
+  </div>
+</div>
+
+<!-- Results (hidden until scan) -->
+<div id="scanResults" class="hidden">
+
+  <!-- ── Section 1: Missing formats ── -->
+  <div class="admin-section" id="sectionMissing">
+    <div class="admin-section-header">
+      <div>
+        <h2 class="admin-section-title">{{ tr.admin.section_missing }}</h2>
+        <p class="admin-section-desc">{{ tr.admin.section_missing_desc }}</p>
+      </div>
+      <div class="admin-section-actions">
+        <button class="btn btn-ghost btn-sm" onclick="selectAll('missingTable', true)">{{ tr.admin.select_all }}</button>
+        <button class="btn btn-ghost btn-sm" onclick="selectAll('missingTable', false)">{{ tr.admin.select_none }}</button>
+        <button id="generateBtn" class="btn btn-primary btn-sm" onclick="runGenerate()">
+          {{ tr.admin.btn_generate }}
+        </button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="admin-table" id="missingTable">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" onchange="selectAll('missingTable', this.checked)" id="checkAllMissing"></th>
+            <th>{{ tr.admin.col_name }}</th>
+            <th>{{ tr.admin.col_collection }}</th>
+            <th>{{ tr.admin.col_missing }}</th>
+          </tr>
+        </thead>
+        <tbody id="missingBody"></tbody>
+      </table>
+    </div>
+    <p class="admin-empty hidden" id="missingEmpty">{{ tr.admin.no_issues }}</p>
+  </div>
+
+  <!-- ── Section 2: Reconstructible R2 originals ── -->
+  <div class="admin-section" id="sectionRecon">
+    <div class="admin-section-header">
+      <div>
+        <h2 class="admin-section-title">{{ tr.admin.section_reconstructible }}</h2>
+        <p class="admin-section-desc">{{ tr.admin.section_reconstructible_desc }}</p>
+      </div>
+      <div class="admin-section-actions">
+        <button class="btn btn-ghost btn-sm" onclick="selectAll('reconTable', true)">{{ tr.admin.select_all }}</button>
+        <button class="btn btn-ghost btn-sm" onclick="selectAll('reconTable', false)">{{ tr.admin.select_none }}</button>
+        <button id="reconstructBtn" class="btn btn-primary btn-sm" onclick="runReconstruct()">
+          {{ tr.admin.btn_reconstruct }}
+        </button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="admin-table" id="reconTable">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" onchange="selectAll('reconTable', this.checked)" id="checkAllRecon"></th>
+            <th>{{ tr.admin.col_uuid }}</th>
+            <th>{{ tr.admin.col_has_thumb }}</th>
+            <th>{{ tr.admin.col_has_webp }}</th>
+          </tr>
+        </thead>
+        <tbody id="reconBody"></tbody>
+      </table>
+    </div>
+    <p class="admin-empty hidden" id="reconEmpty">{{ tr.admin.no_issues }}</p>
+  </div>
+
+  <!-- ── Section 3: Orphaned catalog entries ── -->
+  <div class="admin-section" id="sectionOrphan">
+    <div class="admin-section-header">
+      <div>
+        <h2 class="admin-section-title">{{ tr.admin.section_orphaned }}</h2>
+        <p class="admin-section-desc">{{ tr.admin.section_orphaned_desc }}</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="admin-table" id="orphanTable">
+        <thead>
+          <tr>
+            <th>{{ tr.admin.col_name }}</th>
+            <th>{{ tr.admin.col_collection }}</th>
+            <th>{{ tr.admin.col_r2_key }}</th>
+          </tr>
+        </thead>
+        <tbody id="orphanBody"></tbody>
+      </table>
+    </div>
+    <p class="admin-empty hidden" id="orphanEmpty">{{ tr.admin.no_issues }}</p>
+  </div>
+
+</div><!-- /scanResults -->
+
+<!-- ── Section: Soft-deleted images (always visible) ── -->
+<div class="admin-section" id="sectionDeleted">
+  <div class="admin-section-header">
+    <div>
+      <h2 class="admin-section-title">{{ tr.admin.section_deleted }}</h2>
+      <p class="admin-section-desc">{{ tr.admin.section_deleted_desc }}</p>
+    </div>
+    <div class="admin-section-actions">
+      <button id="refreshDeletedBtn" class="btn btn-ghost btn-sm" onclick="loadDeleted()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 4v6h-6M1 20v-6h6"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        {{ tr.admin.btn_refresh_deleted }}
+      </button>
+      <button class="btn btn-ghost btn-sm" onclick="selectAll('deletedTable', true)">{{ tr.admin.select_all }}</button>
+      <button class="btn btn-ghost btn-sm" onclick="selectAll('deletedTable', false)">{{ tr.admin.select_none }}</button>
+      <button id="purgeR2Btn" class="btn btn-sm btn-warning" onclick="runPurge(false)" disabled>
+        {{ tr.admin.btn_purge_r2 }}
+      </button>
+      <button id="purgeAllBtn" class="btn btn-sm btn-danger" onclick="runPurge(true)" disabled>
+        {{ tr.admin.btn_purge_all }}
+      </button>
+    </div>
+  </div>
+  <div class="table-wrap" id="deletedTableWrap">
+    <table class="admin-table" id="deletedTable">
+      <thead>
+        <tr>
+          <th class="col-check"><input type="checkbox" onchange="selectAll('deletedTable', this.checked)" id="checkAllDeleted"></th>
+          <th>{{ tr.admin.col_name }}</th>
+          <th>{{ tr.admin.col_collection }}</th>
+          <th>{{ tr.admin.col_deleted_at }}</th>
+        </tr>
+      </thead>
+      <tbody id="deletedBody">
+        <tr><td colspan="4" class="admin-empty">{{ tr.admin.loading_deleted }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="admin-empty hidden" id="deletedEmpty">{{ tr.admin.no_deleted }}</p>
+</div>
+
+<!-- ── Section: Audit log (always visible) ── -->
+<div class="admin-section" id="sectionAudit">
+  <div class="admin-section-header">
+    <div>
+      <h2 class="admin-section-title">{{ tr.admin.section_audit }}</h2>
+      <p class="admin-section-desc">{{ tr.admin.section_audit_desc }}</p>
+    </div>
+    <div class="admin-section-actions">
+      <button id="refreshAuditBtn" class="btn btn-ghost btn-sm" onclick="loadAudit()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 4v6h-6M1 20v-6h6"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        {{ tr.admin.btn_refresh_audit }}
+      </button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="admin-table" id="auditTable">
+      <thead>
+        <tr>
+          <th style="width:160px">{{ tr.admin.col_timestamp }}</th>
+          <th style="width:180px">{{ tr.admin.col_action }}</th>
+          <th style="width:160px">{{ tr.admin.col_user }}</th>
+          <th>{{ tr.admin.col_details }}</th>
+        </tr>
+      </thead>
+      <tbody id="auditBody">
+        <tr><td colspan="4" class="admin-empty">{{ tr.admin.loading_audit }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+  .page-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0 0 0.25rem;
+  }
+  .page-subtitle {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  /* Stats strip */
+  .admin-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .stat-card.stat-warn { border-color: rgba(234, 179, 8, 0.4); }
+  .stat-card.stat-info { border-color: rgba(59, 130, 246, 0.4); }
+  .stat-card.stat-danger { border-color: rgba(239, 68, 68, 0.4); }
+  .stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    line-height: 1;
+  }
+  .stat-warn .stat-value { color: #eab308; }
+  .stat-info .stat-value { color: #3b82f6; }
+  .stat-danger .stat-value { color: var(--danger); }
+  .stat-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Sections */
+  .admin-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  .admin-section-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .admin-section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    margin: 0 0 0.25rem;
+  }
+  .admin-section-desc {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin: 0;
+    max-width: 55ch;
+  }
+  .admin-section-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+
+  /* Table */
+  .table-wrap {
+    overflow-x: auto;
+  }
+  .admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  .admin-table th {
+    padding: 0.6rem 1rem;
+    text-align: left;
+    font-weight: 500;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: var(--bg-elevated);
+  }
+  .admin-table td {
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  .admin-table tbody tr:last-child td { border-bottom: none; }
+  .admin-table tbody tr:hover { background: var(--bg-subtle); }
+  .col-check { width: 40px; }
+  .admin-table input[type="checkbox"] {
+    width: 15px; height: 15px;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+  .badge-missing {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--radius-sm);
+    background: rgba(234, 179, 8, 0.12);
+    color: #eab308;
+    font-size: 0.75rem;
+    font-weight: 500;
+    margin-right: 0.25rem;
+  }
+  .badge-yes {
+    color: var(--success);
+    font-size: 0.75rem;
+  }
+  .badge-no {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+  .key-mono {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    word-break: break-all;
+  }
+  .admin-empty {
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin: 0;
+  }
+  .audit-action {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    color: var(--primary);
+  }
+  .audit-details {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+  .audit-detail { margin-right: 0.75rem; white-space: nowrap; }
+  .audit-detail b { color: var(--text); font-weight: 500; }
+  .btn-warning {
+    background: rgba(234, 179, 8, 0.15);
+    color: #eab308;
+    border: 1px solid rgba(234, 179, 8, 0.35);
+  }
+  .btn-warning:hover:not(:disabled) {
+    background: rgba(234, 179, 8, 0.25);
+  }
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.12);
+    color: var(--danger);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.22);
+  }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const TR = {
+    scanning:        {{ tr.admin.scanning | tojson }},
+    btnScan:         {{ tr.admin.btn_scan | tojson }},
+    generating:      {{ tr.admin.generating | tojson }},
+    reconstructing:  {{ tr.admin.reconstructing | tojson }},
+    doneGenerated:   {{ tr.admin.done_generated | tojson }},
+    doneReconstructed: {{ tr.admin.done_reconstructed | tojson }},
+    errorScan:       {{ tr.admin.error_scan | tojson }},
+    errorGenerate:   {{ tr.admin.error_generate | tojson }},
+    errorReconstruct:{{ tr.admin.error_reconstruct | tojson }},
+    yes:             {{ tr.admin.yes | tojson }},
+    no:              {{ tr.admin.no | tojson }},
+    btnGenerate:     {{ tr.admin.btn_generate | tojson }},
+    btnReconstruct:  {{ tr.admin.btn_reconstruct | tojson }},
+    loadingAudit:    {{ tr.admin.loading_audit | tojson }},
+    noAudit:         {{ tr.admin.no_audit | tojson }},
+    errorAudit:      {{ tr.admin.error_audit | tojson }},
+    noDeleted:       {{ tr.admin.no_deleted | tojson }},
+    loadingDeleted:  {{ tr.admin.loading_deleted | tojson }},
+    errorDeleted:    {{ tr.admin.error_deleted | tojson }},
+    purging:         {{ tr.admin.purging | tojson }},
+    donePurgeR2:     {{ tr.admin.done_purge_r2 | tojson }},
+    donePurgeAll:    {{ tr.admin.done_purge_all | tojson }},
+    errorPurge:      {{ tr.admin.error_purge | tojson }},
+    btnPurgeR2:      {{ tr.admin.btn_purge_r2 | tojson }},
+    btnPurgeAll:     {{ tr.admin.btn_purge_all | tojson }},
+  };
+</script>
+<script src="/static/js/admin.js"></script>
+{% endblock %}

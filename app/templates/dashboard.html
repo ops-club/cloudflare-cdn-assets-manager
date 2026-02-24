@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+
+{% block title %}{{ tr.dashboard.title }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ tr.dashboard.title }}</h1>
+    <p class="page-subtitle">{{ tr.dashboard.subtitle }}</p>
+  </div>
+  <div class="period-selector">
+    <button class="period-btn" data-days="7" onclick="setPeriod(7)">{{ tr.dashboard.period_7d }}</button>
+    <button class="period-btn active" data-days="30" onclick="setPeriod(30)">{{ tr.dashboard.period_30d }}</button>
+    <button class="period-btn" data-days="90" onclick="setPeriod(90)">{{ tr.dashboard.period_90d }}</button>
+  </div>
+</div>
+
+<!-- Not configured -->
+<div id="notConfigured" class="hidden">
+  <div class="empty-state">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".3">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
+    <h3>{{ tr.dashboard.not_configured_title }}</h3>
+    <p>{{ tr.dashboard.not_configured_desc }}</p>
+    <code>CLOUDFLARE_API_TOKEN, CLOUDFLARE_ZONE_ID</code>
+  </div>
+</div>
+
+<!-- Skeleton loader -->
+<div id="loadingState">
+  <div class="dash-stats">
+    <div class="skeleton-card"></div>
+    <div class="skeleton-card"></div>
+    <div class="skeleton-card"></div>
+    <div class="skeleton-card"></div>
+  </div>
+  <div class="skeleton-chart"></div>
+  <div class="dash-bottom-grid">
+    <div class="skeleton-card" style="height:240px"></div>
+    <div class="skeleton-card" style="height:240px"></div>
+  </div>
+</div>
+
+<!-- Dashboard content -->
+<div id="dashContent" class="hidden">
+
+  <!-- Stats strip -->
+  <div class="dash-stats">
+    <div class="stat-card">
+      <span class="stat-value" id="dStatReq">—</span>
+      <span class="stat-label">{{ tr.dashboard.stat_requests }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="dStatBw">—</span>
+      <span class="stat-label">{{ tr.dashboard.stat_bandwidth }}</span>
+    </div>
+    <div class="stat-card stat-accent">
+      <span class="stat-value" id="dStatCache">—</span>
+      <span class="stat-label">{{ tr.dashboard.stat_cache_hit }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="dStatCountries">—</span>
+      <span class="stat-label">{{ tr.dashboard.stat_countries }}</span>
+    </div>
+  </div>
+
+  <!-- Traffic chart -->
+  <div class="dash-card">
+    <div class="dash-card-header">
+      <h2 class="dash-card-title" id="chartTitle">{{ tr.dashboard.chart_title }}</h2>
+      <div style="display:flex;align-items:center;gap:0.75rem;">
+        <button id="btnBackOverview" class="period-btn hidden" onclick="resetToOverview()" style="font-size:0.75rem;padding:0.3rem 0.75rem;">{{ tr.dashboard.back_overview }}</button>
+        <div id="chartLegend" class="chart-legend">
+          <span class="legend-dot teal"></span>{{ tr.dashboard.legend_total }}
+          <span class="legend-dot blue" style="margin-left:0.75rem"></span>{{ tr.dashboard.legend_cached }}
+        </div>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="trafficChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Bottom grid -->
+  <div class="dash-bottom-grid">
+
+    <!-- Top images -->
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2 class="dash-card-title">{{ tr.dashboard.top_images_title }}</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="dash-table" id="topImagesTable">
+          <thead>
+            <tr>
+              <th style="width:44px"></th>
+              <th>{{ tr.dashboard.col_name }}</th>
+              <th style="text-align:right">{{ tr.dashboard.col_requests }}</th>
+            </tr>
+          </thead>
+          <tbody id="topImagesBody"></tbody>
+        </table>
+        <p class="dash-empty hidden" id="topImagesEmpty">{{ tr.dashboard.no_data }}</p>
+      </div>
+    </div>
+
+    <!-- Countries -->
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2 class="dash-card-title">{{ tr.dashboard.countries_title }}</h2>
+      </div>
+      <div class="countries-list" id="countriesList"></div>
+      <p class="dash-empty hidden" id="countriesEmpty">{{ tr.dashboard.no_data }}</p>
+    </div>
+
+  </div>
+</div><!-- /dashContent -->
+
+<style>
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+  .page-title { font-size: 1.5rem; font-weight: 700; color: var(--text); margin: 0 0 0.25rem; }
+  .page-subtitle { font-size: 0.875rem; color: var(--text-muted); margin: 0; }
+
+  /* Period selector */
+  .period-selector {
+    display: flex;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 3px;
+    gap: 2px;
+    align-self: flex-start;
+  }
+  .period-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 0.35rem 0.85rem;
+    border-radius: calc(var(--radius-md) - 3px);
+    cursor: pointer;
+    transition: all var(--transition);
+  }
+  .period-btn:hover { color: var(--text); }
+  .period-btn.active { background: var(--bg-card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+
+  /* Stats */
+  .dash-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  @media (max-width: 768px) { .dash-stats { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 480px) { .dash-stats { grid-template-columns: 1fr; } }
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1.1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .stat-card.stat-accent { border-color: rgba(13,148,136,0.35); }
+  .stat-value { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1; }
+  .stat-accent .stat-value { color: var(--primary); }
+  .stat-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+  /* Cards */
+  .dash-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; margin-bottom: 1.5rem; }
+  .dash-card-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); gap: 1rem; }
+  .dash-card-title { font-size: 0.875rem; font-weight: 600; color: var(--text); margin: 0; }
+  .chart-legend { display: flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; color: var(--text-muted); }
+  .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+  .legend-dot.teal { background: #0d9488; }
+  .legend-dot.blue { background: #3b82f6; }
+  .chart-wrap { padding: 1.25rem; height: 220px; position: relative; }
+
+  /* Bottom grid */
+  .dash-bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  @media (max-width: 768px) { .dash-bottom-grid { grid-template-columns: 1fr; } }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  .dash-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  .dash-table th { padding: 0.55rem 1rem; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 500; border-bottom: 1px solid var(--border); background: var(--bg-elevated); }
+  .dash-table td { padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+  .dash-table tbody tr:last-child td { border-bottom: none; }
+  .dash-table tbody tr:hover { background: var(--bg-subtle); }
+  .dash-table tbody tr { cursor: pointer; }
+  .dash-table tbody tr.row-selected { background: rgba(244,129,32,0.08); outline: 1px solid rgba(244,129,32,0.3); outline-offset: -1px; }
+  .thumb-mini { width: 32px; height: 32px; object-fit: cover; border-radius: var(--radius-sm); background: var(--bg-elevated); display: block; }
+  .thumb-placeholder { width: 32px; height: 32px; background: var(--bg-elevated); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; }
+  .req-count { font-variant-numeric: tabular-nums; font-size: 0.82rem; font-weight: 600; text-align: right; }
+
+  /* Countries */
+  .countries-list { padding: 0.25rem 0; }
+  .country-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 1.25rem; }
+  .country-name { font-size: 0.82rem; color: var(--text); width: 120px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .country-bar-wrap { flex: 1; height: 5px; background: var(--bg-elevated); border-radius: 3px; overflow: hidden; }
+  .country-bar { height: 100%; background: linear-gradient(90deg, #0d9488, #3b82f6); border-radius: 3px; transition: width 0.5s ease; }
+  .country-count { font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; width: 52px; text-align: right; flex-shrink: 0; }
+
+  /* Skeletons */
+  .skeleton-card { border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--border); height: 80px; animation: pulse 1.5s ease-in-out infinite; }
+  .skeleton-chart { border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--border); height: 280px; margin-bottom: 1.5rem; animation: pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  /* Empty / not configured */
+  .dash-empty { padding: 1.5rem; text-align: center; color: var(--text-muted); font-size: 0.85rem; margin: 0; }
+  .empty-state { text-align: center; padding: 5rem 2rem; color: var(--text-muted); }
+  .empty-state h3 { font-size: 1rem; font-weight: 600; color: var(--text); margin: 1rem 0 0.5rem; }
+  .empty-state p { font-size: 0.85rem; margin: 0 0 1rem; }
+  .empty-state code { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.3rem 0.7rem; font-family: var(--font-mono); font-size: 0.8rem; color: var(--primary-bright); }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
+  crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+  const TR_DASH = {
+    noData:          {{ tr.dashboard.no_data | tojson }},
+    legendTotal:     {{ tr.dashboard.legend_total | tojson }},
+    legendCached:    {{ tr.dashboard.legend_cached | tojson }},
+    chartTitle:      {{ tr.dashboard.chart_title | tojson }},
+    chartHourly:     {{ tr.dashboard.chart_hourly_title | tojson }},
+    backOverview:    {{ tr.dashboard.back_overview | tojson }},
+  };
+  const LANG = {{ lang | tojson }};
+</script>
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}
